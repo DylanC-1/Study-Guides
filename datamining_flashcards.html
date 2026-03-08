@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Data Mining Ch.1 — Flashcards</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #161a23;
+    --card-front: #1c2132;
+    --card-back: #132030;
+    --accent: #4fd1c5;
+    --accent2: #f6c90e;
+    --text: #e8eaf0;
+    --muted: #6b7280;
+    --border: rgba(79,209,197,0.18);
+    --correct: #22c55e;
+    --wrong: #ef4444;
+    --shadow: 0 24px 60px rgba(0,0,0,0.6);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    overflow-x: hidden;
+  }
+
+  /* Background grid */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(79,209,197,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(79,209,197,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  header {
+    position: relative;
+    z-index: 1;
+    text-align: center;
+    padding: 2.5rem 1rem 1rem;
+  }
+  header .label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.25em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    font-weight: 900;
+    line-height: 1.1;
+    background: linear-gradient(135deg, #fff 30%, var(--accent));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+  header p {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin-top: 0.5rem;
+  }
+
+  /* Mode selector */
+  .mode-bar {
+    display: flex;
+    gap: 0.5rem;
+    margin: 1.2rem auto 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 0.35rem;
+    width: fit-content;
+    position: relative;
+    z-index: 1;
+  }
+  .mode-btn {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    padding: 0.45rem 1rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .mode-btn.active {
+    background: var(--accent);
+    color: #0d0f14;
+    font-weight: 500;
+  }
+
+  /* Stats bar */
+  .stats {
+    display: flex;
+    gap: 2rem;
+    margin: 1.5rem auto 0;
+    position: relative;
+    z-index: 1;
+  }
+  .stat {
+    text-align: center;
+  }
+  .stat-val {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .stat-val.green { color: var(--correct); }
+  .stat-val.red { color: var(--wrong); }
+  .stat-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    text-transform: uppercase;
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* Progress bar */
+  .progress-wrap {
+    width: min(600px, 92vw);
+    height: 3px;
+    background: rgba(255,255,255,0.07);
+    border-radius: 99px;
+    margin: 1.2rem auto 0;
+    position: relative;
+    z-index: 1;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    border-radius: 99px;
+    transition: width 0.4s ease;
+  }
+
+  /* ===== FLASHCARD ===== */
+  #flashcard-mode { display: flex; flex-direction: column; align-items: center; }
+
+  .card-area {
+    perspective: 1200px;
+    width: min(600px, 92vw);
+    height: 340px;
+    margin: 2rem auto 0;
+    position: relative;
+    z-index: 1;
+    cursor: pointer;
+  }
+  .card-inner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.55s cubic-bezier(.4,0,.2,1);
+  }
+  .card-area.flipped .card-inner { transform: rotateY(180deg); }
+  .card-face {
+    position: absolute;
+    inset: 0;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+    border-radius: 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2.5rem 2rem;
+    text-align: center;
+    box-shadow: var(--shadow);
+    border: 1px solid var(--border);
+  }
+  .card-front {
+    background: var(--card-front);
+  }
+  .card-back {
+    background: var(--card-back);
+    transform: rotateY(180deg);
+    border-color: rgba(79,209,197,0.3);
+  }
+  .card-face .tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 1.2rem;
+    opacity: 0.8;
+  }
+  .card-face .card-back .tag { color: var(--accent2); }
+  .card-face h2 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.1rem, 2.5vw, 1.45rem);
+    font-weight: 700;
+    line-height: 1.4;
+    color: var(--text);
+  }
+  .card-back h2 {
+    font-size: clamp(0.95rem, 2vw, 1.2rem);
+    font-weight: 400;
+    font-family: 'DM Sans', sans-serif;
+    color: #c8dce8;
+    line-height: 1.65;
+  }
+  .card-face .hint {
+    font-size: 0.72rem;
+    color: var(--muted);
+    margin-top: 1.5rem;
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.08em;
+  }
+
+  .card-nav {
+    display: flex;
+    gap: 1rem;
+    margin-top: 1.5rem;
+    position: relative;
+    z-index: 1;
+  }
+  .nav-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    padding: 0.6rem 1.4rem;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.18s;
+  }
+  .nav-btn:hover { background: var(--accent); color: #0d0f14; border-color: var(--accent); }
+  .nav-btn.primary { background: var(--accent); color: #0d0f14; border-color: var(--accent); font-weight: 500; }
+  .nav-btn.primary:hover { background: #38b2ac; }
+  .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .nav-btn:disabled:hover { background: var(--surface); color: var(--text); border-color: var(--border); }
+
+  .shuffle-btn {
+    background: none;
+    border: 1px solid rgba(246,201,14,0.3);
+    color: var(--accent2);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    padding: 0.45rem 1rem;
+    border-radius: 8px;
+    cursor: pointer;
+    margin-top: 1rem;
+    position: relative;
+    z-index: 1;
+    transition: all 0.18s;
+  }
+  .shuffle-btn:hover { background: rgba(246,201,14,0.1); }
+
+  /* ===== QUIZ MODE ===== */
+  #quiz-mode { display: none; flex-direction: column; align-items: center; width: 100%; }
+
+  .quiz-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    width: min(620px, 92vw);
+    padding: 2.2rem 2rem;
+    margin: 2rem auto 0;
+    position: relative;
+    z-index: 1;
+    box-shadow: var(--shadow);
+  }
+  .quiz-q-tag {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--accent);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+  }
+  .quiz-question {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1rem, 2.2vw, 1.25rem);
+    font-weight: 700;
+    line-height: 1.5;
+    margin-bottom: 1.8rem;
+  }
+  .quiz-options {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .quiz-option {
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.08);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    padding: 0.85rem 1.2rem;
+    border-radius: 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.18s;
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+  .quiz-option:hover:not(:disabled) {
+    background: rgba(79,209,197,0.08);
+    border-color: rgba(79,209,197,0.35);
+  }
+  .quiz-option .opt-letter {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent);
+    min-width: 1.2rem;
+    margin-top: 2px;
+  }
+  .quiz-option.correct {
+    background: rgba(34,197,94,0.12);
+    border-color: var(--correct);
+    color: #86efac;
+  }
+  .quiz-option.wrong {
+    background: rgba(239,68,68,0.1);
+    border-color: var(--wrong);
+    color: #fca5a5;
+  }
+  .quiz-option:disabled { cursor: default; }
+
+  .quiz-feedback {
+    margin-top: 1.2rem;
+    padding: 1rem 1.2rem;
+    border-radius: 10px;
+    font-size: 0.88rem;
+    line-height: 1.6;
+    display: none;
+  }
+  .quiz-feedback.show { display: block; }
+  .quiz-feedback.correct-fb {
+    background: rgba(34,197,94,0.1);
+    border: 1px solid rgba(34,197,94,0.3);
+    color: #86efac;
+  }
+  .quiz-feedback.wrong-fb {
+    background: rgba(239,68,68,0.08);
+    border: 1px solid rgba(239,68,68,0.25);
+    color: #fca5a5;
+  }
+  .quiz-feedback strong { color: inherit; }
+
+  .quiz-next {
+    margin-top: 1.2rem;
+    display: none;
+  }
+  .quiz-next.show { display: flex; justify-content: flex-end; }
+
+  /* Results screen */
+  #results-screen {
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    padding: 3rem 1rem;
+    position: relative;
+    z-index: 1;
+  }
+  .result-score {
+    font-family: 'Playfair Display', serif;
+    font-size: 5rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1;
+  }
+  .result-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-top: 0.5rem;
+  }
+  .result-msg {
+    font-size: 1.1rem;
+    color: var(--text);
+    margin: 1.5rem 0;
+    max-width: 400px;
+  }
+  .result-breakdown {
+    display: flex;
+    gap: 2rem;
+    margin: 1rem 0 2rem;
+  }
+
+  footer {
+    position: relative;
+    z-index: 1;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.1em;
+    padding: 2rem 1rem;
+    text-align: center;
+  }
+
+  @keyframes pop-in {
+    from { opacity: 0; transform: scale(0.93) translateY(12px); }
+    to   { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  .card-area, .quiz-card { animation: pop-in 0.35s ease; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="label">Chapter 1 · Data Mining: Concepts & Techniques</div>
+  <h1>Study Flashcards</h1>
+  <p>Han, Kamber & Pei · 3rd Edition</p>
+  <div class="mode-bar">
+    <button class="mode-btn active" onclick="setMode('flash')">⟳ Flashcards</button>
+    <button class="mode-btn" onclick="setMode('quiz')">✦ Quiz</button>
+  </div>
+</header>
+
+<div class="stats">
+  <div class="stat"><div class="stat-val" id="stat-current">1</div><div class="stat-label">Card</div></div>
+  <div class="stat"><div class="stat-val" id="stat-total">—</div><div class="stat-label">Total</div></div>
+  <div class="stat"><div class="stat-val green" id="stat-correct">0</div><div class="stat-label">Correct</div></div>
+  <div class="stat"><div class="stat-val red" id="stat-wrong">0</div><div class="stat-label">Wrong</div></div>
+</div>
+
+<div class="progress-wrap">
+  <div class="progress-fill" id="progress-fill" style="width:0%"></div>
+</div>
+
+<!-- FLASHCARD MODE -->
+<div id="flashcard-mode">
+  <div class="card-area" id="card-area" onclick="flipCard()">
+    <div class="card-inner" id="card-inner">
+      <div class="card-face card-front">
+        <div class="tag">Question</div>
+        <h2 id="card-question">Loading…</h2>
+        <div class="hint">tap to reveal answer</div>
+      </div>
+      <div class="card-face card-back">
+        <div class="tag">Answer</div>
+        <h2 id="card-answer"></h2>
+      </div>
+    </div>
+  </div>
+
+  <div class="card-nav">
+    <button class="nav-btn" id="btn-prev" onclick="prevCard()">← Prev</button>
+    <button class="nav-btn primary" id="btn-flip" onclick="flipCard()">Flip Card</button>
+    <button class="nav-btn" id="btn-next" onclick="nextCard()">Next →</button>
+  </div>
+  <button class="shuffle-btn" onclick="shuffle()">⇄ Shuffle Deck</button>
+</div>
+
+<!-- QUIZ MODE -->
+<div id="quiz-mode">
+  <div class="quiz-card" id="quiz-card">
+    <div class="quiz-q-tag" id="quiz-tag">Question 1 of 30</div>
+    <div class="quiz-question" id="quiz-question"></div>
+    <div class="quiz-options" id="quiz-options"></div>
+    <div class="quiz-feedback" id="quiz-feedback"></div>
+    <div class="quiz-next" id="quiz-next">
+      <button class="nav-btn primary" onclick="nextQuiz()">Next Question →</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESULTS -->
+<div id="results-screen">
+  <div class="result-score" id="res-score"></div>
+  <div class="result-label">Score</div>
+  <div class="result-msg" id="res-msg"></div>
+  <div class="result-breakdown">
+    <div class="stat"><div class="stat-val green" id="res-correct"></div><div class="stat-label">Correct</div></div>
+    <div class="stat"><div class="stat-val red" id="res-wrong"></div><div class="stat-label">Wrong</div></div>
+  </div>
+  <button class="nav-btn primary" onclick="restartQuiz()" style="margin-top:1rem;">↺ Retake Quiz</button>
+  <button class="nav-btn" onclick="setMode('flash')" style="margin-top:0.6rem;">← Back to Flashcards</button>
+</div>
+
+<footer>Data Mining: Concepts and Techniques, 3rd ed. · Han, Kamber & Pei · 2011</footer>
+
+<script>
+const cards = [
+  // WHY DATA MINING
+  { q: "What is the primary reason data mining emerged as a discipline?", a: "The explosive growth of data (from terabytes to petabytes) created a need to automatically extract knowledge from massive datasets — 'we are drowning in data, but starving for knowledge.'", topic: "Why Data Mining" },
+  { q: "Name three major sources of abundant data described in the slides.", a: "Business (Web, e-commerce, transactions, stocks), Science (remote sensing, bioinformatics, simulations), and Society/everyone (news, digital cameras, YouTube).", topic: "Why Data Mining" },
+  { q: "What slogan summarizes the motivation for data mining?", a: "'We are drowning in data, but starving for knowledge!' — and 'Necessity is the mother of invention.'", topic: "Why Data Mining" },
+
+  // EVOLUTION OF SCIENCE
+  { q: "What are the four eras in the evolution of science according to the slides?", a: "Empirical science (before 1600), Theoretical science (1600–1950s), Computational science (1950s–1990s), and Data science (1990–now).", topic: "Evolution of Science" },
+  { q: "What defines 'data science' as an era of science (1990–present)?", a: "A flood of data from new scientific instruments, the ability to economically store petabytes of data online, the Internet/computing Grid making archives universally accessible, and data mining as a major new challenge.", topic: "Evolution of Science" },
+  { q: "What did computational science traditionally mean, and what was its limitation?", a: "It traditionally meant simulation and grew out of the inability to find closed-form solutions for complex mathematical models.", topic: "Evolution of Science" },
+
+  // EVOLUTION OF DATABASE TECHNOLOGY
+  { q: "What database developments occurred in the 1960s?", a: "Data collection, database creation, IMS (Information Management System) and network DBMS.", topic: "DB Technology" },
+  { q: "What was the major database innovation of the 1970s?", a: "The relational data model and relational DBMS implementation.", topic: "DB Technology" },
+  { q: "What characterized database development in the 1980s?", a: "RDBMS, advanced data models (extended-relational, OO, deductive), and application-oriented DBMS (spatial, scientific, engineering).", topic: "DB Technology" },
+  { q: "What database technologies emerged in the 1990s?", a: "Data mining, data warehousing, multimedia databases, and Web databases.", topic: "DB Technology" },
+  { q: "What advanced database capabilities emerged in the 2000s?", a: "Stream data management and mining, data mining applications, and Web technology (XML, data integration) and global information systems.", topic: "DB Technology" },
+
+  // WHAT IS DATA MINING
+  { q: "Define data mining (also called knowledge discovery from data).", a: "Extraction of interesting (non-trivial, implicit, previously unknown, and potentially useful) patterns or knowledge from a huge amount of data.", topic: "What Is Data Mining" },
+  { q: "Why is 'data mining' considered a misnomer?", a: "Because the term suggests mining data itself, when the actual goal is mining knowledge (interesting patterns) from data — hence the alternative name 'knowledge discovery in databases (KDD).'", topic: "What Is Data Mining" },
+  { q: "What are some alternative names for data mining?", a: "Knowledge discovery in databases (KDD), knowledge extraction, data/pattern analysis, data archeology, data dredging, information harvesting, business intelligence.", topic: "What Is Data Mining" },
+  { q: "What are two examples of things that are NOT data mining?", a: "Simple search and query processing, and (deductive) expert systems.", topic: "What Is Data Mining" },
+
+  // KDD PROCESS
+  { q: "List the steps of the KDD process (from a database perspective).", a: "Data Cleaning → Data Integration → Databases/Data Warehouse → Selection (Task-relevant Data) → Data Mining → Pattern Evaluation → Knowledge.", topic: "KDD Process" },
+  { q: "What are the three main phases in the ML/Statistics view of the KDD process?", a: "Data Pre-Processing (integration, normalization, feature selection, dimension reduction) → Data Mining (pattern discovery, classification, clustering, outlier analysis) → Post-Processing (pattern evaluation, selection, interpretation, visualization).", topic: "KDD Process" },
+  { q: "What are the six stages of the CRISP-DM Life Cycle?", a: "Business Understanding ↔ Data Understanding → Data Preparation ↔ Modeling → Evaluation → Deployment (and back to Business Understanding).", topic: "KDD Process" },
+  { q: "What does CRISP-DM stand for?", a: "Cross Industry Standard Process for Data Mining.", topic: "KDD Process" },
+
+  // MACHINE LEARNING
+  { q: "What is supervised learning and what is its synonym in data mining?", a: "Supervised learning is classification. The supervision comes from labeled examples in the training data set.", topic: "Machine Learning" },
+  { q: "What is unsupervised learning and its data mining synonym?", a: "Unsupervised learning is clustering. The learning process is unsupervised since input examples are not class labeled.", topic: "Machine Learning" },
+  { q: "What is semi-supervised learning?", a: "A learning approach that makes use of both labeled and unlabeled examples when learning a model.", topic: "Machine Learning" },
+  { q: "What is active learning in machine learning?", a: "A learning paradigm where users play an active role in the learning process.", topic: "Machine Learning" },
+
+  // MULTI-DIMENSIONAL VIEW
+  { q: "What are the four dimensions of the multi-dimensional view of data mining?", a: "1) Data to be mined, 2) Knowledge to be mined (functions), 3) Techniques utilized, 4) Applications adapted.", topic: "Multi-Dimensional View" },
+  { q: "List at least five types of data that can be mined.", a: "Relational databases, data warehouses, transactional data, data streams, time-series, sequence data, text/web, multimedia, graphs, social networks, spatial/spatiotemporal data.", topic: "Multi-Dimensional View" },
+  { q: "What techniques are utilized in data mining?", a: "Data-intensive methods, data warehouse (OLAP), machine learning, statistics, pattern recognition, visualization, and high-performance computing.", topic: "Multi-Dimensional View" },
+
+  // DATA MINING FUNCTIONS
+  { q: "What is the Generalization function in data mining?", a: "Information integration, data warehouse construction, OLAP, and multidimensional concept description — generalizing, summarizing, and contrasting data characteristics (e.g., dry vs. wet regions).", topic: "DM Functions" },
+  { q: "Explain Association and Correlation Analysis in data mining.", a: "Finding frequent patterns (itemsets) and association rules. Example: Diaper → Beer [0.5%, 75%] means 0.5% support and 75% confidence. Also examines correlation vs. causality.", topic: "DM Functions" },
+  { q: "What do support and confidence mean in an association rule like 'Diaper → Beer [0.5%, 75%]'?", a: "Support (0.5%) = percentage of transactions containing both items. Confidence (75%) = percentage of transactions with Diaper that also contain Beer.", topic: "DM Functions" },
+  { q: "What is the Classification function in data mining?", a: "Building models (functions) based on training examples to describe/distinguish classes for future prediction. Methods include decision trees, naïve Bayes, SVMs, neural networks, logistic regression.", topic: "DM Functions" },
+  { q: "What are typical applications of classification?", a: "Credit card fraud detection, direct marketing, classifying stars, diseases, web-pages.", topic: "DM Functions" },
+  { q: "What is Cluster Analysis in data mining?", a: "Unsupervised learning that groups data to form new categories. Principle: maximize intra-class similarity while minimizing inter-class similarity.", topic: "DM Functions" },
+  { q: "What is an outlier in data mining and why is it useful?", a: "An outlier is a data object that does not comply with the general behavior of the data. Useful for fraud detection and rare events analysis — 'one person's garbage could be another person's treasure.'", topic: "DM Functions" },
+  { q: "What does Sequential Pattern Mining involve?", a: "Discovering ordered patterns over time, e.g., 'first buy digital camera, then buy large SD memory cards.' Also includes trend analysis, periodicity analysis, and biological sequence motifs.", topic: "DM Functions" },
+  { q: "What is graph mining and information network analysis?", a: "Graph mining finds frequent subgraphs (e.g., chemical compounds, XML trees). Information network analysis studies social networks (actors = nodes, relationships = edges) including link mining and web community discovery.", topic: "DM Functions" },
+
+  // KNOWLEDGE EVALUATION
+  { q: "What criteria are used to evaluate whether mined knowledge is interesting?", a: "Descriptive vs. predictive, coverage, typicality vs. novelty, accuracy, and timeliness.", topic: "Knowledge Evaluation" },
+  { q: "Why can't all mined patterns be considered valuable knowledge?", a: "Some fit only certain dimensions (time, location), some may not be representative, and some may be transient or trivial.", topic: "Knowledge Evaluation" },
+
+  // CONFLUENCE OF DISCIPLINES
+  { q: "What multiple disciplines converge to form data mining?", a: "Machine learning, statistics, pattern recognition, database technology, algorithm design, visualization, high-performance computing, and domain applications.", topic: "Technology" },
+  { q: "Why does data mining require contributions from multiple disciplines?", a: "Due to the tremendous amount of data (needing scalable algorithms), high dimensionality (e.g., micro-arrays with thousands of dimensions), and high complexity of data types (streams, graphs, text, spatial, etc.).", topic: "Technology" },
+
+  // DATA MINING IN BUSINESS INTELLIGENCE
+  { q: "Describe the Business Intelligence pyramid from bottom to top.", a: "Data Sources → Data Preprocessing/Integration/Warehouses → Data Exploration (Statistical Summary, Querying) → Data Mining (Information Discovery) → Data Presentation (Visualization) → Decision Making.", topic: "Applications" },
+  { q: "Who uses each level of the Business Intelligence pyramid?", a: "DBA (bottom layers), Data Analyst (data mining), Business Analyst (presentation/visualization), End User (decision making at the top).", topic: "Applications" },
+
+  // APPLICATIONS
+  { q: "List at least five real-world application areas of data mining.", a: "Web page analysis (PageRank), recommender systems, basket/market analysis, biological/medical data analysis, fraud detection, stock market analysis, text mining, and software engineering.", topic: "Applications" },
+
+  // MAJOR ISSUES
+  { q: "What are the major issues in data mining related to Mining Methodology?", a: "Mining various/new knowledge types, multi-dimensional mining, interdisciplinary effort, networked environment discovery, handling noise/uncertainty, and pattern evaluation/constraint-guided mining.", topic: "Major Issues" },
+  { q: "What are the major issues in data mining related to User Interaction?", a: "Interactive mining, incorporation of background knowledge, and presentation/visualization of results.", topic: "Major Issues" },
+  { q: "What Efficiency and Scalability issues exist in data mining?", a: "Efficiency and scalability of algorithms, parallel/distributed/stream/incremental mining methods.", topic: "Major Issues" },
+  { q: "What societal issues does data mining raise?", a: "Social impacts of data mining, privacy-preserving data mining, and invisible data mining.", topic: "Major Issues" },
+
+  // HISTORY
+  { q: "When did the formal history of data mining as a community begin?", a: "1989 with the IJCAI Workshop on Knowledge Discovery in Databases, followed by the book 'Knowledge Discovery in Databases' (Piatetsky-Shapiro & Frawley, 1991).", topic: "History" },
+  { q: "What is ACM SIGKDD and when did it begin?", a: "The ACM Special Interest Group on Knowledge Discovery and Data Mining — its international conference has run since 1998, along with the SIGKDD Explorations newsletter.", topic: "History" },
+  { q: "Name four major data mining conferences.", a: "ACM SIGKDD, IEEE ICDM, SIAM Data Mining (SDM), ECML-PKDD, PAKDD, and WSDM.", topic: "History" },
+];
+
+// Quiz questions (multiple choice)
+const quizQuestions = [
+  { q: "What does the KDD acronym stand for?", options: ["Knowledge Discovery in Databases","Key Data Detection and Drilling","Kernel-based Data Discovery","Knowledge Driven Data Design"], answer: 0, explanation: "KDD = Knowledge Discovery in Databases — the formal term for data mining as a process." },
+  { q: "Which of the following is NOT considered 'data mining' according to the textbook?", options: ["Cluster analysis","Simple search and query processing","Association rule mining","Outlier detection"], answer: 1, explanation: "Simple search and query processing (and deductive expert systems) are explicitly excluded — data mining requires extracting non-trivial, previously unknown patterns." },
+  { q: "In the association rule 'Diaper → Beer [0.5%, 75%]', what does 75% represent?", options: ["Support","Lift","Confidence","Coverage"], answer: 2, explanation: "Confidence = 75% means that of all transactions containing diapers, 75% also contain beer." },
+  { q: "Cluster analysis is a form of what type of learning?", options: ["Supervised learning","Semi-supervised learning","Unsupervised learning","Active learning"], answer: 2, explanation: "Clustering is unsupervised — class labels are unknown and the algorithm discovers natural groupings." },
+  { q: "Which era of science began in 1990 and is characterized by data mining as a major challenge?", options: ["Empirical science","Theoretical science","Computational science","Data science"], answer: 3, explanation: "Data science (1990–now) is characterized by floods of data, cheap storage, the Internet, and data mining as a core challenge." },
+  { q: "What is the correct order of the KDD process (database view)?", options: ["Mine → Clean → Integrate → Evaluate","Clean → Integrate → Select → Mine → Evaluate","Select → Mine → Clean → Visualize","Integrate → Mine → Select → Evaluate"], answer: 1, explanation: "The KDD pipeline: Data Cleaning → Data Integration → Selection → Data Mining → Pattern Evaluation → Knowledge." },
+  { q: "The CRISP-DM model includes how many stages?", options: ["4","5","6","7"], answer: 2, explanation: "CRISP-DM has 6 stages: Business Understanding, Data Understanding, Data Preparation, Modeling, Evaluation, and Deployment." },
+  { q: "Which data mining function focuses on building models from labeled training examples to predict class labels?", options: ["Clustering","Association","Classification","Outlier Analysis"], answer: 2, explanation: "Classification (supervised learning) constructs models from labeled training data to predict classes of new instances." },
+  { q: "What relational database innovation emerged in the 1970s?", options: ["Network DBMS","Relational data model","Data warehousing","XML databases"], answer: 1, explanation: "The 1970s saw the introduction of the relational data model and relational DBMS implementation." },
+  { q: "Which of the following is a typical method for classification?", options: ["K-means","PageRank","Decision trees","Apriori"], answer: 2, explanation: "Decision trees are a classic classification method. K-means = clustering; PageRank = web ranking; Apriori = association rules." },
+  { q: "What principle guides cluster analysis?", options: ["Maximize inter-class and minimize intra-class similarity","Maximize intra-class and minimize inter-class similarity","Maximize both intra- and inter-class similarity","Label all data points before grouping"], answer: 1, explanation: "Clustering aims to maximize similarity within clusters (intra-class) and minimize similarity between clusters (inter-class)." },
+  { q: "What is the 'Data Science Life Cycle' diagram shown in the slides from?", options: ["IBM","Google","Microsoft Corporation","Amazon Web Services"], answer: 2, explanation: "The Data Science Life Cycle diagram shown is attributed to Microsoft Corporation." },
+  { q: "Which of the following is NOT one of the four dimensions in the Multi-Dimensional View of Data Mining?", options: ["Data to be mined","Hardware to be used","Techniques utilized","Applications adapted"], answer: 1, explanation: "The four dimensions are: Data to be mined, Knowledge/functions, Techniques utilized, and Applications adapted." },
+  { q: "Outlier analysis is particularly useful for which real-world applications?", options: ["Inventory management and scheduling","Fraud detection and rare events analysis","Natural language processing","Image classification"], answer: 1, explanation: "Outliers represent anomalies — extremely valuable for fraud detection and rare events analysis." },
+  { q: "When did the first IJCAI Workshop on Knowledge Discovery in Databases take place?", options: ["1985","1989","1993","1995"], answer: 1, explanation: "The first IJCAI Workshop on Knowledge Discovery in Databases was held in 1989, marking the formal birth of the KDD community." },
+  { q: "Which disciplines converge to form data mining?", options: ["Only statistics and machine learning","Database, ML, statistics, pattern recognition, visualization, HPC","Programming languages, OS, and networking","Mathematics and physics only"], answer: 1, explanation: "Data mining is a confluence of: database technology, machine learning, statistics, pattern recognition, visualization, algorithm design, high-performance computing, and applications." },
+  { q: "In the Business Intelligence pyramid, which role sits at the very top?", options: ["DBA","Data Analyst","Business Analyst","End User"], answer: 3, explanation: "The End User makes final decisions at the apex of the BI pyramid, supported by all the layers below." },
+  { q: "Sequential pattern mining example: a customer first buys a digital camera. What does sequential mining predict?", options: ["They will return the camera","They will next buy large SD memory cards","They will also buy a printer at the same time","No prediction is possible"], answer: 1, explanation: "The slides give this exact example: 'first buy digital camera, then buy large SD memory cards' as a sequential pattern." },
+  { q: "Which issue in data mining relates to protecting individual privacy?", options: ["Invisible data mining","Pattern evaluation","Privacy-preserving data mining","Feature selection"], answer: 2, explanation: "Privacy-preserving data mining is listed as a societal issue — ensuring mining does not violate individual privacy." },
+  { q: "What does 'support' mean in an association rule?", options: ["The percentage of transactions where the rule conclusion is correct","The percentage of all transactions that contain all items in the rule","The lift over random chance","The number of rules generated"], answer: 1, explanation: "Support = the percentage (or fraction) of all transactions that contain all items in the rule (both antecedent and consequent)." },
+];
+
+let currentCard = 0;
+let isFlipped = false;
+let correctCount = 0;
+let wrongCount = 0;
+let deck = [...Array(cards.length).keys()];
+let quizDeck = [];
+let currentQuiz = 0;
+let quizCorrect = 0;
+let quizWrong = 0;
+let mode = 'flash';
+
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.mode-btn').forEach((b,i) => {
+    b.classList.toggle('active', (i === 0 && m === 'flash') || (i === 1 && m === 'quiz'));
+  });
+  document.getElementById('flashcard-mode').style.display = m === 'flash' ? 'flex' : 'none';
+  document.getElementById('quiz-mode').style.display = m === 'quiz' ? 'flex' : 'none';
+  document.getElementById('results-screen').style.display = 'none';
+  if (m === 'quiz') startQuiz();
+  else renderCard();
+}
+
+function renderCard() {
+  const c = cards[deck[currentCard]];
+  document.getElementById('card-question').textContent = c.q;
+  document.getElementById('card-answer').textContent = c.a;
+  document.getElementById('stat-current').textContent = currentCard + 1;
+  document.getElementById('stat-total').textContent = deck.length;
+  document.getElementById('stat-correct').textContent = correctCount;
+  document.getElementById('stat-wrong').textContent = wrongCount;
+  document.getElementById('progress-fill').style.width = ((currentCard + 1) / deck.length * 100) + '%';
+  // reset flip
+  isFlipped = false;
+  document.getElementById('card-area').classList.remove('flipped');
+  document.getElementById('btn-prev').disabled = currentCard === 0;
+  document.getElementById('btn-next').disabled = currentCard === deck.length - 1;
+}
+
+function flipCard() {
+  isFlipped = !isFlipped;
+  document.getElementById('card-area').classList.toggle('flipped', isFlipped);
+}
+
+function nextCard() {
+  if (currentCard < deck.length - 1) { currentCard++; renderCard(); }
+}
+function prevCard() {
+  if (currentCard > 0) { currentCard--; renderCard(); }
+}
+
+function shuffle() {
+  deck = deck.sort(() => Math.random() - 0.5);
+  currentCard = 0;
+  correctCount = 0;
+  wrongCount = 0;
+  renderCard();
+}
+
+// QUIZ
+function startQuiz() {
+  quizDeck = [...quizQuestions].sort(() => Math.random() - 0.5);
+  currentQuiz = 0;
+  quizCorrect = 0;
+  quizWrong = 0;
+  document.getElementById('results-screen').style.display = 'none';
+  document.getElementById('quiz-mode').style.display = 'flex';
+  renderQuiz();
+}
+
+function renderQuiz() {
+  if (currentQuiz >= quizDeck.length) { showResults(); return; }
+  const q = quizDeck[currentQuiz];
+  document.getElementById('quiz-tag').textContent = `Question ${currentQuiz + 1} of ${quizDeck.length}`;
+  document.getElementById('quiz-question').textContent = q.q;
+  document.getElementById('progress-fill').style.width = ((currentQuiz + 1) / quizDeck.length * 100) + '%';
+  document.getElementById('stat-current').textContent = currentQuiz + 1;
+  document.getElementById('stat-total').textContent = quizDeck.length;
+  document.getElementById('stat-correct').textContent = quizCorrect;
+  document.getElementById('stat-wrong').textContent = quizWrong;
+
+  const letters = ['A','B','C','D'];
+  const opts = document.getElementById('quiz-options');
+  opts.innerHTML = '';
+  q.options.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.className = 'quiz-option';
+    btn.innerHTML = `<span class="opt-letter">${letters[i]}</span><span>${opt}</span>`;
+    btn.onclick = () => selectAnswer(i);
+    opts.appendChild(btn);
+  });
+  document.getElementById('quiz-feedback').className = 'quiz-feedback';
+  document.getElementById('quiz-feedback').textContent = '';
+  document.getElementById('quiz-next').className = 'quiz-next';
+}
+
+function selectAnswer(idx) {
+  const q = quizDeck[currentQuiz];
+  const opts = document.querySelectorAll('.quiz-option');
+  opts.forEach(b => b.disabled = true);
+
+  const fb = document.getElementById('quiz-feedback');
+  if (idx === q.answer) {
+    opts[idx].classList.add('correct');
+    fb.className = 'quiz-feedback correct-fb show';
+    fb.innerHTML = `<strong>✓ Correct!</strong> ${q.explanation}`;
+    quizCorrect++;
+  } else {
+    opts[idx].classList.add('wrong');
+    opts[q.answer].classList.add('correct');
+    fb.className = 'quiz-feedback wrong-fb show';
+    fb.innerHTML = `<strong>✗ Incorrect.</strong> The correct answer is <strong>${q.options[q.answer]}</strong>. ${q.explanation}`;
+    quizWrong++;
+  }
+  document.getElementById('stat-correct').textContent = quizCorrect;
+  document.getElementById('stat-wrong').textContent = quizWrong;
+  document.getElementById('quiz-next').className = 'quiz-next show';
+}
+
+function nextQuiz() {
+  currentQuiz++;
+  if (currentQuiz >= quizDeck.length) { showResults(); return; }
+  renderQuiz();
+  document.getElementById('quiz-card').style.animation = 'none';
+  requestAnimationFrame(() => { document.getElementById('quiz-card').style.animation = ''; });
+}
+
+function showResults() {
+  document.getElementById('quiz-mode').style.display = 'none';
+  const rs = document.getElementById('results-screen');
+  rs.style.display = 'flex';
+  const pct = Math.round(quizCorrect / quizDeck.length * 100);
+  document.getElementById('res-score').textContent = pct + '%';
+  document.getElementById('res-correct').textContent = quizCorrect;
+  document.getElementById('res-wrong').textContent = quizWrong;
+  const msgs = [
+    [90, "Outstanding! You've mastered Chapter 1! 🏆"],
+    [75, "Great work! A solid understanding of the material."],
+    [60, "Good effort. Review the topics you missed."],
+    [0,  "Keep studying — flashcard mode will help you review!"]
+  ];
+  document.getElementById('res-msg').textContent = msgs.find(([t]) => pct >= t)[1];
+  document.getElementById('progress-fill').style.width = pct + '%';
+}
+
+function restartQuiz() {
+  document.getElementById('results-screen').style.display = 'none';
+  document.getElementById('quiz-mode').style.display = 'flex';
+  startQuiz();
+}
+
+// init
+renderCard();
+</script>
+</body>
+</html>
